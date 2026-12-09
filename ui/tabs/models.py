@@ -8,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from src.models.registry import ModelMetadata, ModelParameter, get_available_models, get_model_families, get_model_metadata, get_models_by_family
+from src.utils.session_state import clear_post_training_state
 from ui.components import navigate, render_cta, render_empty_state, render_page_header, render_stat_cards
 
 
@@ -61,9 +62,7 @@ def _model_parameters(metadata: ModelMetadata, expanded: bool = False) -> dict[s
 
 def _clear_training_state() -> None:
 	"""Clear fitted artifacts while preserving currently rendered widget values."""
-	st.session_state["trained_models"] = {}
-	st.session_state["training_results"] = {}
-	st.session_state["training_configuration_signature"] = None
+	clear_post_training_state()
 
 
 def _toggle_model_selection(model_name: str) -> None:
@@ -272,6 +271,14 @@ def render_models_tab() -> None:
 			for index, model_name in enumerate(selected_models):
 				model_configs[model_name] = _model_parameters(get_model_metadata(model_name), expanded=index == 0)
 			st.session_state["model_configs"] = model_configs
+
+	model_configuration_signature = repr((selected_models, model_configs))
+	if (
+		st.session_state.get("model_configuration_signature") not in {None, model_configuration_signature}
+		and st.session_state.get("trained_models")
+	):
+		_clear_training_state()
+	st.session_state["model_configuration_signature"] = model_configuration_signature
 
 	_render_selected_models(selected_models, model_configs)
 	back_column, spacer_column, continue_column = st.columns([1, 1, 2], vertical_alignment="center")

@@ -54,12 +54,13 @@ def render_sidebar() -> None:
         dataset_name = st.session_state.get("dataset_name") or "No dataset loaded"
         with st.container(border=True):
             st.markdown("**Session info**")
-            st.caption(dataset_name)
             if dataset is not None:
-                st.caption(f"Target: {st.session_state.get('target_column') or 'Not selected'}")
-                st.caption(f"Rows: {len(dataset):,} · Features: {max(0, dataset.shape[1] - 1):,}")
+                st.caption(
+                    f"{dataset_name} · {st.session_state.get('target_column') or 'Target pending'} · "
+                    f"{len(dataset):,} rows · {max(0, dataset.shape[1] - 1):,} features"
+                )
             else:
-                st.caption("Upload a CSV to begin.")
+                st.caption("No dataset loaded · Upload CSV to begin.")
         if st.button("Reset workflow", key="reset_workflow", width="stretch", icon=":material/restart_alt:"):
             reset_dataset_dependent_state()
             st.session_state["dataset_upload_generation"] = st.session_state.get("dataset_upload_generation", 0) + 1

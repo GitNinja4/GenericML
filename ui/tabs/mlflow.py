@@ -41,6 +41,10 @@ def render_mlflow_tab() -> None:
 		render_empty_state("Evaluation required", "Select a final model and complete test evaluation before logging an experiment.", "assessment")
 		render_cta("Go to Evaluation →", "evaluation", "mlflow_to_evaluation")
 		return
+	if evaluation.get("model_name") != model_name:
+		render_empty_state("Evaluation mismatch", "Re-evaluate the currently selected final model before MLflow logging.", "assessment")
+		render_cta("Go to Evaluation →", "evaluation", "mlflow_to_evaluation")
+		return
 	model_record = trained_models[model_name]
 	pipeline = st.session_state.get("best_pipeline") or model_record.get("pipeline")
 	if pipeline is None:

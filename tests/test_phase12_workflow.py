@@ -7,6 +7,7 @@ import pandas as pd
 from streamlit.testing.v1 import AppTest
 
 from src.evaluation.evaluator import evaluate_pipeline
+from src.mlflow.model_logger import log_sklearn_pipeline
 from src.prediction.predictor import predict_with_pipeline
 from src.prediction.schema import build_prediction_schema
 from src.preprocessing.pipeline_builder import PreprocessingConfig, build_preprocessing_pipeline
@@ -182,3 +183,29 @@ def test_new_dataset_upload_resets_downstream_state() -> None:
     assert app.session_state["selected_models"] == []
     assert app.session_state["trained_models"] == {}
     assert app.session_state["split_completed"] is False
+
+
+def test_sidebar_navigation_blocks_unready_prediction_stage() -> None:
+    app = AppTest.from_file(Path(__file__).parents[1] / "app.py").run(timeout=30)
+    app.button(key="nav_prediction").click().run(timeout=30)
+
+    assert app.session_state["current_page"] == "dataset"
+
+
+def test_sklearn_logging_uses_cloudpickle(monkeypatch) -> None:
+    calls = {}
+
+    def fake_log_model(pipeline, **kwargs):
+        calls["pipeline"] = pipeline
+        calls["kwargs"] = kwargs
+
+    import mlflow.sklearn
+
+    monkeypatch.setattr(mlflow.sklearn, "log_model", fake_log_model)
+    pipeline = object()
+
+    log_sklearn_pipeline(pipeline)
+
+    assert calls["pipeline"] is pipeline
+    assert calls["kwargs"]["artifact_path"] == "model"
+    assert calls["kwargs"]["serialization_format"] == "cloudpickle"

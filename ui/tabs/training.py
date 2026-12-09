@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import math
-
 import pandas as pd
 import streamlit as st
 
 from src.models.model_factory import create_model
 from src.training.workflow import train_models
 from src.utils.logging import get_logger
+from src.utils.session_state import clear_post_training_state
 from ui.components import navigate, render_cta, render_empty_state, render_page_header
 
 logger = get_logger(__name__)
@@ -29,11 +28,7 @@ REGRESSION_SCORING = {
 
 
 def _clear_training_results() -> None:
-	st.session_state["trained_models"] = {}
-	st.session_state["training_results"] = {}
-	st.session_state["training_configuration_signature"] = None
-	st.session_state["cv_configuration"] = None
-	st.session_state["validation_configuration"] = None
+	clear_post_training_state()
 
 
 def _training_signature(
@@ -422,16 +417,8 @@ def render_training_tab() -> None:
 			st.metric("Total training time", f"{total_training_time:.2f} s")
 			st.write("Problem type", f"**{problem_type.title()}**")
 			st.write("Training dataset size", f"**{len(train_features):,} rows**")
-			split_config = st.session_state.get("train_test_split_config", {})
-			test_size = split_config.get("test_size")
-			test_rows = (
-				math.ceil(len(dataset) * test_size)
-				if isinstance(test_size, float)
-				else int(test_size)
-				if isinstance(test_size, int)
-				else None
-			)
-			st.write("Protected test dataset size", f"**{test_rows:,} rows**" if test_rows is not None else "Not inspected")
+			test_rows = len(st.session_state["X_test"]) if st.session_state.get("X_test") is not None else 0
+			st.write("Protected test dataset size", f"**{test_rows:,} rows**")
 			st.write("Test set", "**NOT USED**")
 			st.write("Validation strategy", f"**{validation_strategy}**")
 			if validation_strategy != "None":

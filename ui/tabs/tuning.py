@@ -7,6 +7,7 @@ import streamlit as st
 
 from src.tuning.optuna_optimizer import tune_pipeline
 from src.tuning.search_spaces import build_search_space
+from src.utils.session_state import clear_evaluation_prediction_state
 from ui.components import navigate, render_cta, render_empty_state, render_page_header
 
 
@@ -132,6 +133,7 @@ def render_tuning_tab() -> None:
 				st.write(f"Validation: **{cv_folds}-fold CV**")
 				st.write(f"Score: **{scoring_label}**")
 			if st.button("Use Best Parameters", key=f"use_best_{model_name}", type="primary", width="stretch"):
+				clear_evaluation_prediction_state()
 				st.session_state.setdefault("tuned_models", {})[model_name] = result
 				st.session_state["trained_models"][model_name]["pipeline"] = result["best_estimator"]
 				st.session_state["trained_models"][model_name]["parameters"].update(result["best_params"])

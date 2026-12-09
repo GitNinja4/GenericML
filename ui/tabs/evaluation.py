@@ -80,6 +80,12 @@ def render_evaluation_tab() -> None:
 	model_name = st.selectbox("Select final model", model_names, key="evaluation_model")
 	model_state = "Tuned" if model_name in st.session_state.get("tuned_models", {}) else "Original"
 	st.caption(f"Configuration: **{model_state}** · Model: **{model_name}**")
+	evaluation = st.session_state.get("evaluation_results") or {}
+	if evaluation and evaluation.get("model_name") not in {None, model_name}:
+		st.session_state["evaluation_results"] = {}
+		st.session_state["prediction_result"] = None
+		st.session_state["prediction_schema"] = {}
+		st.session_state["mlflow_run_information"] = {}
 	if st.button("Use Trained Model", key="use_evaluation_model", type="secondary", icon=":material/check_circle:"):
 		st.session_state["best_pipeline"] = trained_models[model_name]["pipeline"]
 		st.session_state["final_model_name"] = model_name

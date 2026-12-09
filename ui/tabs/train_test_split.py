@@ -6,6 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from src.training.splitter import split_dataset
+from src.utils.session_state import clear_training_state
 from ui.components import navigate, render_empty_state, render_page_header
 
 
@@ -14,9 +15,7 @@ def _invalidate_split() -> None:
 		st.session_state[key] = None
 	st.session_state["split_completed"] = False
 	st.session_state["train_test_split_source"] = None
-	st.session_state["trained_models"] = {}
-	st.session_state["training_results"] = {}
-	st.session_state["training_configuration_signature"] = None
+	clear_training_state()
 
 
 def _render_data_flow(dataset: pd.DataFrame, feature_count: int, target_column: str, problem_type: str) -> None:

@@ -177,11 +177,13 @@ def inject_theme() -> None:
 			max-width: none;
 		}
 		[data-testid="stSidebar"] {
-			width: 14rem;
-			min-width: 14rem;
+			width: 14rem !important;
+			min-width: 14rem !important;
+			max-width: 14rem !important;
 			background: linear-gradient(180deg, #07111e 0%, #0a1725 100%);
 			border-right: 1px solid rgba(148, 163, 184, 0.15);
 		}
+		[data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: .4rem; }
 		[data-testid="stSidebar"] * {
 			color: #e2e8f0;
 		}
@@ -192,8 +194,8 @@ def inject_theme() -> None:
 			text-align: left;
 			justify-content: flex-start;
 			border-radius: 6px;
-			min-height: 1.85rem;
-			padding: 0.22rem 0.5rem;
+			min-height: 1.65rem;
+			padding: 0.12rem 0.45rem;
 			font-size: 0.78rem;
 			font-weight: 600;
 		}
@@ -267,12 +269,12 @@ def inject_theme() -> None:
 			text-transform: uppercase;
 			margin-bottom: 0.5rem;
 		}
-		.ml-sidebar-brand { display: flex; align-items: center; gap: .65rem; margin: .1rem 0 .5rem; }
+		.ml-sidebar-brand { display: flex; align-items: center; gap: .65rem; margin: .1rem 0 .35rem; }
 		.ml-sidebar-mark { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: .55rem; background: linear-gradient(135deg, #06b6d4, #2563eb); color: #fff; font-size: 1rem; }
 		.ml-sidebar-title { color: #f8fafc; font-size: 1.05rem; font-weight: 800; line-height: 1.05; }
 		.ml-sidebar-title span { display: block; color: #d946ef; }
 		.ml-sidebar-subtitle { margin-top: .35rem; color: #91a0b5; font-size: .66rem; line-height: 1.3; }
-		.ml-sidebar-section-label { margin: 0 0 .3rem; color: #71819a; font-size: .66rem; font-weight: 800; text-transform: uppercase; }
+		.ml-sidebar-section-label { margin: 0 0 .2rem; color: #71819a; font-size: .66rem; font-weight: 800; text-transform: uppercase; }
 		.ml-sidebar-note { display: flex; gap: .55rem; margin-top: .9rem; padding: .65rem; border: 1px solid rgba(71, 85, 105, .55); border-radius: .45rem; color: #cbd5e1; font-size: .7rem; line-height: 1.45; }
 		.ml-sidebar-note-icon { color: #10b981; font-size: .65rem; }
 		.ml-sidebar-note span { color: #8291a7; }
@@ -451,7 +453,7 @@ def inject_theme() -> None:
 				padding-left: 1rem;
 				padding-right: 1rem;
 			}
-			[data-testid="stSidebar"] { width: min(14rem, 100vw); }
+			[data-testid="stSidebar"] { width: min(14rem, 100vw) !important; min-width: min(14rem, 100vw) !important; max-width: min(14rem, 100vw) !important; }
 		}
 		@media (max-width: 768px) {
 			.block-container {
@@ -491,6 +493,23 @@ def navigate(page: str) -> None:
 	"""Set the active page and rerun the app."""
 	if page not in PAGE_LABELS:
 		raise ValueError(f"Unknown page: {page}")
+	page_order = list(PAGE_LABELS)
+	current_page = st.session_state.get("current_page", "dataset")
+	if page_order.index(page) > page_order.index(current_page):
+		prerequisites = {
+			"eda": bool(st.session_state.get("dataset_valid") and st.session_state.get("target_column")),
+			"train_test_split": bool(st.session_state.get("dataset_valid") and st.session_state.get("target_column")),
+			"preprocessing": bool(st.session_state.get("split_completed")),
+			"models": bool(st.session_state.get("preprocessing_applied") and st.session_state.get("selected_features")),
+			"training": bool(st.session_state.get("split_completed") and st.session_state.get("preprocessing_applied") and st.session_state.get("selected_models")),
+			"tuning": bool(st.session_state.get("trained_models")),
+			"evaluation": bool(st.session_state.get("split_completed") and st.session_state.get("trained_models")),
+			"mlflow": bool(st.session_state.get("evaluation_results")),
+			"prediction": bool(st.session_state.get("best_pipeline") is not None and st.session_state.get("evaluation_results")),
+		}
+		if not prerequisites.get(page, True):
+			st.warning("Complete the previous workflow stages before continuing.")
+			return
 	st.session_state["current_page"] = page
 	visited_pages = list(st.session_state.get("visited_pages", ["dataset"]))
 	if page not in visited_pages:

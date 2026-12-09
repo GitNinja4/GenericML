@@ -13,6 +13,7 @@ def clear_training_state() -> None:
         "selected_models": [],
         "selected_models_by_type": {"classification": [], "regression": []},
         "model_configs": {},
+        "model_configuration_signature": None,
         "training_results": {},
         "training_class_distribution": None,
         "training_configuration_signature": None,
@@ -27,6 +28,42 @@ def clear_training_state() -> None:
         "tuning_results": {},
         "tuned_models": {},
         "final_model_name": None,
+    }.items():
+        st.session_state[key] = default
+
+
+def clear_post_training_state() -> None:
+    """Clear fitted and downstream artifacts while preserving model selection and configuration."""
+    import streamlit as st
+
+    for key, default in {
+        "training_results": {},
+        "training_class_distribution": None,
+        "training_configuration_signature": None,
+        "cv_configuration": None,
+        "validation_configuration": None,
+        "trained_models": {},
+        "tuning_results": {},
+        "tuned_models": {},
+        "evaluation_results": {},
+        "best_pipeline": None,
+        "prediction_schema": {},
+        "prediction_result": None,
+        "mlflow_run_information": {},
+        "final_model_name": None,
+    }.items():
+        st.session_state[key] = default
+
+
+def clear_evaluation_prediction_state() -> None:
+    """Clear artifacts invalidated by adopting a changed final pipeline."""
+    import streamlit as st
+
+    for key, default in {
+        "evaluation_results": {},
+        "prediction_schema": {},
+        "prediction_result": None,
+        "mlflow_run_information": {},
     }.items():
         st.session_state[key] = default
 
@@ -120,6 +157,7 @@ def reset_dataset_dependent_state() -> None:
             st.session_state.pop(key, None)
     for key in ("model_search", "model_family_filter", "model_sort", "model_selection_widget", "model_selection_widget_type"):
         st.session_state.pop(key, None)
+    st.session_state["model_configuration_signature"] = None
     st.session_state["visited_pages"] = ["dataset"]
     clear_preprocessing_state(reset_controls=True)
 
@@ -156,6 +194,7 @@ def initialize_session_state() -> None:
         "selected_models": [],
         "selected_models_by_type": {"classification": [], "regression": []},
         "model_configs": {},
+        "model_configuration_signature": None,
         "model_type_filter": None,
         "training_cv_folds": 5,
         "training_validation_strategy": "None",
