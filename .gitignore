@@ -6,4 +6,7 @@ venv/
 mlruns/
 artifacts/
 /models/
+node_modules/
+frontend/dist/
+frontend/.vite/
 .streamlit/secrets.toml
