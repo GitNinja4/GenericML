@@ -33,6 +33,8 @@ def tune_pipeline(
 		raise ValueError("The selected model has no configurable parameters to tune.")
 	if cv < 2:
 		raise ValueError("Tuning requires at least two cross-validation folds.")
+	if not isinstance(scoring, str) or not scoring:
+		raise ValueError("Tuning scoring must be a single scikit-learn metric name.")
 	started = time.perf_counter()
 	parameter_space = {f"model__{name}": values for name, values in search_space.items()}
 	if method == "Grid Search":

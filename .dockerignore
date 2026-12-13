@@ -1,0 +1,13 @@
+.git
+.venv
+**/.venv
+venv
+**/venv
+**/__pycache__
+*.py[cod]
+.env
+frontend/node_modules
+frontend/dist
+frontend/.vite
+mlruns
+mlflow.db

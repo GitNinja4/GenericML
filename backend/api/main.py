@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import os
 from datetime import date, datetime
@@ -73,6 +74,7 @@ from backend.services.session_store import SessionRecord, session_manager
 
 
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
+logger = logging.getLogger(__name__)
 PAGE_NAMES = (
 	"dataset",
 	"eda",
@@ -721,9 +723,26 @@ def run_tuning(
 			search_space = build_search_space(request.model_name, state["problem_type"])
 			if not search_space:
 				raise ValueError("This model has no registry-configured parameters to tune.")
-			metric = (state.get("validation_configuration") or {}).get("scoring_metric")
-			metric = metric or ("accuracy" if state["problem_type"] == "classification" else "r2")
-			scoring = f"neg_{metric}" if metric in {"mae", "mse", "rmse"} else metric
+			valid_metrics = {
+				"classification": {"accuracy", "precision", "recall", "f1"},
+				"regression": {"mae", "mse", "rmse", "r2"},
+			}[state["problem_type"]]
+			default_metric = "accuracy" if state["problem_type"] == "classification" else "r2"
+			metric = state.get("training_results", {}).get(request.model_name, {}).get("scoring_metric")
+			if metric is None:
+				metric = default_metric
+			elif not isinstance(metric, str) or metric not in valid_metrics:
+				logger.warning(
+					"Ignoring invalid saved tuning metric for %s; using %s",
+					request.model_name,
+					default_metric,
+				)
+				metric = default_metric
+			scoring = {
+				"mae": "neg_mean_absolute_error",
+				"mse": "neg_mean_squared_error",
+				"rmse": "neg_root_mean_squared_error",
+			}.get(metric, metric)
 			result = tune_pipeline(
 				model["pipeline"],
 				state["X_train"].loc[:, state["selected_features"]],
