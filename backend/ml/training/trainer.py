@@ -70,6 +70,7 @@ def build_model_pipeline(
 					numeric_constant=float(config.get("numeric_constant_value", 0.0)),
 					categorical_strategy=str(config.get("categorical_missing_strategy", "None")),
 					categorical_constant=str(config.get("categorical_constant_value", "Missing")),
+					feature_configs=config.get("feature_configs", {}),
 				),
 			),
 			("sampler", sampler),

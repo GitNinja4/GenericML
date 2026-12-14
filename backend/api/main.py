@@ -52,6 +52,7 @@ from backend.ml.prediction.schema import build_prediction_schema
 from backend.ml.preprocessing.pipeline_builder import (
 	PreprocessingConfig,
 	build_preprocessing_pipeline,
+	get_processed_feature_names,
 	validate_preprocessing_config,
 )
 from backend.ml.training.splitter import split_dataset
@@ -236,6 +237,36 @@ def _dataset_payload(state: dict[str, Any], rows: int = 10) -> dict[str, Any]:
 		"column_metadata": _records(get_column_metadata(dataset)),
 		"target_summary": _target_summary(state),
 	}
+
+
+def _build_preprocessing_from_request(
+	dataset: pd.DataFrame,
+	state: dict[str, Any],
+	request: PreprocessingRequest,
+) -> tuple[PreprocessingConfig, Any]:
+	target_column = state.get("target_column")
+	config_values = request.model_dump()
+	config_values.update(
+		{
+			"excluded_features": [
+				column for column in dataset.columns if column != target_column and column not in request.selected_features
+			],
+			"target_column": target_column,
+			"problem_type": state.get("problem_type"),
+		}
+	)
+	config = PreprocessingConfig(**config_values)
+	numeric = dataset.select_dtypes(include="number").columns.tolist()
+	datetime_columns = dataset.select_dtypes(include=["datetime", "datetimetz"]).columns.tolist()
+	categorical = dataset.select_dtypes(include=["object", "category", "string", "bool"]).columns.tolist()
+	categorical.extend(column for column in datetime_columns if column not in categorical)
+	validate_preprocessing_config(
+		config,
+		[column for column in dataset.columns if column != target_column],
+		target_column,
+	)
+	pipeline = build_preprocessing_pipeline(config, numeric, categorical, datetime_columns)
+	return config, pipeline
 
 
 def _target_summary(state: dict[str, Any]) -> dict[str, Any] | None:
@@ -491,29 +522,9 @@ def apply_preprocessing(
 		dataset = _dataset_or_400(state)
 		if not state.get("split_completed"):
 			raise HTTPException(status_code=400, detail="Create the train/test split before preprocessing.")
-		target_column = state.get("target_column")
-		problem_type = state.get("problem_type")
 		selected = request.selected_features
-		config_values = request.model_dump()
-		config_values.update(
-			{
-				"excluded_features": [
-					column for column in dataset.columns if column != target_column and column not in selected
-				],
-				"target_column": target_column,
-				"problem_type": problem_type,
-			}
-		)
-		config = PreprocessingConfig(**config_values)
-		numeric = dataset.select_dtypes(include="number").columns.tolist()
-		categorical = dataset.select_dtypes(include=["object", "category", "string", "bool"]).columns.tolist()
 		try:
-			validate_preprocessing_config(
-				config,
-				[column for column in dataset.columns if column != target_column],
-				target_column,
-			)
-			pipeline = build_preprocessing_pipeline(config, numeric, categorical)
+			config, pipeline = _build_preprocessing_from_request(dataset, state, request)
 		except ValueError as exc:
 			raise HTTPException(status_code=400, detail=str(exc)) from exc
 		if state.get("preprocessing_config") != config.to_dict():
@@ -530,11 +541,48 @@ def apply_preprocessing(
 				"preprocessing_applied": True,
 			}
 		)
+		target_column = state.get("target_column")
 		return {
 			"preprocessing_config": config.to_dict(),
 			"selected_features": selected,
 			"excluded_features": config.excluded_features,
 			"feature_metadata": _records(get_column_metadata(dataset.drop(columns=[target_column]))),
+		}
+
+
+@app.post("/api/preprocessing/preview")
+def preview_preprocessing(
+	request: PreprocessingRequest,
+	session_id: str = Header(alias="X-Session-Id"),
+) -> dict[str, Any]:
+	record = _session(session_id)
+	with record.lock:
+		state = record.state
+		dataset = _dataset_or_400(state)
+		if not state.get("split_completed"):
+			raise HTTPException(status_code=400, detail="Create the train/test split before previewing preprocessing.")
+		try:
+			config, pipeline = _build_preprocessing_from_request(dataset, state, request)
+			selected = config.selected_features
+			X_train = state["X_train"].loc[:, selected]
+			y_train = state["y_train"]
+			input_preview = state["X_test"].loc[:, selected].head(10)
+			pipeline.fit(X_train, y_train)
+			transformed = pipeline.transform(input_preview)
+			feature_names = get_processed_feature_names(pipeline)
+			transformed_frame = pd.DataFrame(transformed, columns=feature_names)
+		except (KeyError, TypeError, ValueError) as exc:
+			raise HTTPException(status_code=400, detail=f"Unable to preview these preprocessing settings: {exc}") from exc
+		return {
+			"input_feature_names": selected,
+			"output_feature_names": feature_names,
+			"input_feature_count": len(selected),
+			"output_feature_count": len(feature_names),
+			"input_preview": _records(input_preview.reset_index(drop=True)),
+			"transformed_preview": _records(transformed_frame),
+			"fit_rows": int(len(X_train)),
+			"preview_rows": int(len(transformed_frame)),
+			"fit_scope": "Training split only",
 		}
 
 

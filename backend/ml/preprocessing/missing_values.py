@@ -9,9 +9,9 @@ def create_numeric_imputer(strategy: str, fill_value: str | float | int = 0) -> 
 	"""Create the requested numerical imputer, or ``None`` for no imputation."""
 	if strategy in {"None", "Drop"}:
 		return None
-	if strategy not in {"Mean", "Median", "Constant"}:
+	if strategy not in {"Mean", "Median", "Most Frequent", "Constant"}:
 		raise ValueError(f"Unsupported numerical missing-value strategy: {strategy}")
-	kwargs = {"strategy": strategy.lower()}
+	kwargs = {"strategy": "most_frequent" if strategy == "Most Frequent" else strategy.lower()}
 	if strategy == "Constant":
 		kwargs["fill_value"] = fill_value
 	return SimpleImputer(**kwargs)

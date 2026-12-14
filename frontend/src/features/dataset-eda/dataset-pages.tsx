@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { BarList, DataTable, MetricGrid, Notice, PageIntro, Panel } from "../../shared/components";
 import type { PageProps } from "../../shared/page-types";
+import { PreprocessingPage } from "./preprocessing-page";
 import type {
   DatasetPayload,
   EdaPayload,
   PageId,
-  PreprocessingConfig,
   Row,
   SplitSummary,
 } from "../../shared/types";
@@ -552,168 +552,6 @@ function SplitPage({ workflow, action, navigate, busy }: PageProps) {
       <div className="page-actions">
         <button className="button button-secondary" onClick={() => navigate("eda")}>← Back to EDA</button>
         <button className="button button-primary" onClick={() => navigate("preprocessing")} disabled={!splitConfigMatches}>Continue to Preprocessing →</button>
-      </div>
-    </div>
-  );
-}
-
-function defaultPreprocessing(workflow: PageProps["workflow"]): PreprocessingConfig {
-  return {
-    numeric_missing_strategy: "None",
-    numeric_constant_value: 0,
-    categorical_missing_strategy: "None",
-    categorical_constant_value: "Missing",
-    outlier_enabled: false,
-    outlier_method: "IQR",
-    outlier_action: "Clip",
-    lower_multiplier: 1.5,
-    upper_multiplier: 1.5,
-    encoding_strategy: "One-Hot Encoding",
-    scaling_strategy: "None",
-    feature_selection_enabled: false,
-    feature_selection_method: "SelectKBest",
-    feature_selection_k: Math.max(1, Math.min(10, workflow.columns.length - 1)),
-    selected_features: workflow.columns.filter((column) => column !== workflow.target_column),
-  };
-}
-
-function PreprocessingPage({ workflow, action, navigate, busy }: PageProps) {
-  const [config, setConfig] = useState<PreprocessingConfig>(() =>
-    workflow.preprocessing_applied ? workflow.preprocessing_config : defaultPreprocessing(workflow),
-  );
-  useEffect(() => {
-    setConfig(workflow.preprocessing_applied ? workflow.preprocessing_config : defaultPreprocessing(workflow));
-  }, [workflow.dataset_fingerprint, workflow.target_column]);
-  const selected = useMemo(() => new Set(config.selected_features), [config.selected_features]);
-  const featureColumns = workflow.columns.filter((column) => column !== workflow.target_column);
-  const savedConfig = workflow.preprocessing_config;
-  const configFields: Array<keyof PreprocessingConfig> = [
-    "numeric_missing_strategy",
-    "numeric_constant_value",
-    "categorical_missing_strategy",
-    "categorical_constant_value",
-    "outlier_enabled",
-    "outlier_method",
-    "outlier_action",
-    "lower_multiplier",
-    "upper_multiplier",
-    "encoding_strategy",
-    "scaling_strategy",
-    "feature_selection_enabled",
-    "feature_selection_method",
-    "feature_selection_k",
-    "selected_features",
-  ];
-  const configMatches = workflow.preprocessing_applied && configFields.every((key) =>
-    JSON.stringify(savedConfig[key]) === JSON.stringify(config[key]),
-  );
-
-  function update<K extends keyof PreprocessingConfig>(key: K, value: PreprocessingConfig[K]) {
-    setConfig((current) => ({ ...current, [key]: value }));
-  }
-
-  async function apply() {
-    const response = await action<{ selected_features: string[] }>(
-      "/preprocessing",
-      config,
-      "Preprocessing configuration applied. The pipeline will fit on training data only.",
-    );
-    if (response) update("selected_features", response.selected_features);
-  }
-
-  const info = pageInfo.preprocessing;
-  return (
-    <div className="page-stack">
-      <PageIntro eyebrow={info.step} title={info.title} description={info.description} />
-      <MetricGrid items={[
-        { label: "Total features", value: featureColumns.length },
-        { label: "Included", value: config.selected_features.length },
-        { label: "Target column", value: workflow.target_column ?? "Not selected" },
-        { label: "Problem type", value: workflow.problem_type ?? "Not selected" },
-      ]} />
-      <div className="content-grid">
-        <Panel title="Feature selection" description="The target column is kept separate and cannot be selected as an input feature." className="span-two">
-          <div className="feature-checklist">
-            {featureColumns.map((column) => (
-              <label className="check-field" key={column}>
-                <input
-                  type="checkbox"
-                  checked={selected.has(column)}
-                  onChange={(event) => {
-                    const next = new Set(selected);
-                    if (event.target.checked) next.add(column);
-                    else next.delete(column);
-                    const selectedFeatures = [...next];
-                    setConfig((current) => ({
-                      ...current,
-                      selected_features: selectedFeatures,
-                      feature_selection_k: Math.min(
-                        current.feature_selection_k,
-                        Math.max(1, selectedFeatures.length),
-                      ),
-                    }));
-                  }}
-                />
-                <span>{column}</span>
-              </label>
-            ))}
-          </div>
-        </Panel>
-        <Panel title="Missing-value handling">
-          <label className="field"><span>Numerical strategy</span><select value={config.numeric_missing_strategy} onChange={(event) => update("numeric_missing_strategy", event.target.value)}>
-            {["None", "Mean", "Median", "Constant", "Drop"].map((value) => <option key={value}>{value}</option>)}
-          </select></label>
-          {config.numeric_missing_strategy === "Constant" && <label className="field"><span>Numerical constant</span><input type="number" value={config.numeric_constant_value} onChange={(event) => update("numeric_constant_value", Number(event.target.value))} /></label>}
-          <label className="field"><span>Categorical strategy</span><select value={config.categorical_missing_strategy} onChange={(event) => update("categorical_missing_strategy", event.target.value)}>
-            {["None", "Most Frequent", "Constant", "Drop"].map((value) => <option key={value}>{value}</option>)}
-          </select></label>
-          {config.categorical_missing_strategy === "Constant" && <label className="field"><span>Categorical constant</span><input value={config.categorical_constant_value} onChange={(event) => update("categorical_constant_value", event.target.value)} /></label>}
-        </Panel>
-        <Panel title="Outlier handling">
-          <label className="check-field"><input type="checkbox" checked={config.outlier_enabled} onChange={(event) => update("outlier_enabled", event.target.checked)} /><span>Enable IQR outlier handling</span></label>
-          {config.outlier_enabled && <>
-            <label className="field"><span>Action</span><select value={config.outlier_action} onChange={(event) => update("outlier_action", event.target.value)}><option>Clip</option><option>Remove</option></select></label>
-            <div className="form-grid">
-              <label className="field"><span>Lower multiplier</span><input type="number" min="0" step="0.1" value={config.lower_multiplier} onChange={(event) => update("lower_multiplier", Number(event.target.value))} /></label>
-              <label className="field"><span>Upper multiplier</span><input type="number" min="0" step="0.1" value={config.upper_multiplier} onChange={(event) => update("upper_multiplier", Number(event.target.value))} /></label>
-            </div>
-            {config.outlier_action === "Remove" && <Notice tone="info">Outlier rows are removed from the training split only; held-out test rows remain unchanged.</Notice>}
-          </>}
-        </Panel>
-        <Panel title="Categorical encoding">
-          <label className="field"><span>Encoding strategy</span><select value={config.encoding_strategy} onChange={(event) => update("encoding_strategy", event.target.value)}>
-            {["One-Hot Encoding", "Ordinal Encoding", "None"].map((value) => <option key={value}>{value}</option>)}
-          </select></label>
-          {config.encoding_strategy === "One-Hot Encoding" && <p className="field-help">Unseen categories are ignored safely during transformation.</p>}
-        </Panel>
-        <Panel title="Feature scaling">
-          <label className="field"><span>Scaling strategy</span><select value={config.scaling_strategy} onChange={(event) => update("scaling_strategy", event.target.value)}>
-            {["None", "StandardScaler", "MinMaxScaler", "RobustScaler"].map((value) => <option key={value}>{value}</option>)}
-          </select></label>
-        </Panel>
-        <Panel title="Optional feature selection">
-          <label className="check-field"><input type="checkbox" checked={config.feature_selection_enabled} onChange={(event) => update("feature_selection_enabled", event.target.checked)} /><span>Enable SelectKBest</span></label>
-          <label className="field"><span>Number of features</span><input type="number" min="1" max={Math.max(1, config.selected_features.length)} value={Math.min(config.feature_selection_k, Math.max(1, config.selected_features.length))} disabled={!config.feature_selection_enabled || !config.selected_features.length} onChange={(event) => update("feature_selection_k", Number(event.target.value))} /></label>
-        </Panel>
-        <Panel title="Preprocessing pipeline" className="span-two">
-          <ol className="flow-list">
-            {[
-              ["Feature inclusion", `${config.selected_features.length} input features`],
-              ["Missing values", `${config.numeric_missing_strategy} · ${config.categorical_missing_strategy}`],
-              ["Outlier handling", config.outlier_enabled ? `${config.outlier_method} · ${config.outlier_action}` : "Disabled"],
-              ["Categorical encoding", config.encoding_strategy],
-              ["Feature scaling", config.scaling_strategy],
-              ["Feature selection", config.feature_selection_enabled ? `SelectKBest · ${config.feature_selection_k} features` : "Disabled"],
-              ["Model-ready", workflow.preprocessing_applied ? "Applied · ready to fit" : "Apply settings to prepare"],
-            ].map(([label, detail], index) => <li key={label}><span>{index + 1}</span><div><strong>{label}</strong><small>{detail}</small></div></li>)}
-          </ol>
-          <button className="button button-primary" onClick={() => void apply()} disabled={busy || !workflow.split_completed || !config.selected_features.length}>Apply preprocessing configuration</button>
-        </Panel>
-      </div>
-      {workflow.preprocessing_applied && !configMatches && <Notice tone="warning">Preprocessing settings changed. Apply the configuration again before continuing.</Notice>}
-      <div className="page-actions">
-        <button className="button button-secondary" onClick={() => navigate("train_test_split")}>← Back to Train / Test Split</button>
-        <button className="button button-primary" onClick={() => navigate("models")} disabled={!configMatches}>Configure models →</button>
       </div>
     </div>
   );

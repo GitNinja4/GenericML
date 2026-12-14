@@ -55,6 +55,10 @@ class IQRTransformer(BaseEstimator, TransformerMixin):
 			raise RuntimeError("IQRTransformer must transform data before a support mask is available.")
 		return self.support_mask_
 
+	def get_feature_names_out(self, input_features: list[str] | None = None) -> np.ndarray:
+		names = input_features if input_features is not None else self.feature_names_in_
+		return np.asarray(names, dtype=object)
+
 	@staticmethod
 	def _to_frame(X: pd.DataFrame | np.ndarray) -> pd.DataFrame:
 		if isinstance(X, pd.DataFrame):
@@ -67,3 +71,33 @@ class IQRTransformer(BaseEstimator, TransformerMixin):
 			raise RuntimeError("IQRTransformer must be fitted before transform.")
 		if frame.shape[1] != self.n_features_in_:
 			raise ValueError("Input feature count does not match fitted outlier transformer.")
+
+
+class ZScoreTransformer(BaseEstimator, TransformerMixin):
+	"""Clip numerical values outside a configurable number of standard deviations."""
+
+	def __init__(self, threshold: float = 3.0) -> None:
+		self.threshold = threshold
+
+	def fit(self, X: pd.DataFrame | np.ndarray, y: object = None) -> "ZScoreTransformer":
+		if self.threshold <= 0:
+			raise ValueError("Z-score threshold must be positive.")
+		frame = IQRTransformer._to_frame(X)
+		self.feature_names_in_ = frame.columns.to_numpy()
+		self.means_ = frame.mean()
+		self.scales_ = frame.std(ddof=0).replace(0, np.nan).fillna(0)
+		self.n_features_in_ = frame.shape[1]
+		return self
+
+	def transform(self, X: pd.DataFrame | np.ndarray) -> pd.DataFrame | np.ndarray:
+		frame = IQRTransformer._to_frame(X)
+		if frame.shape[1] != self.n_features_in_:
+			raise ValueError("Input feature count does not match fitted Z-score transformer.")
+		lower = self.means_ - self.threshold * self.scales_
+		upper = self.means_ + self.threshold * self.scales_
+		transformed = frame.clip(lower, upper, axis="columns")
+		return transformed if isinstance(X, pd.DataFrame) else transformed.to_numpy()
+
+	def get_feature_names_out(self, input_features: list[str] | None = None) -> np.ndarray:
+		names = input_features if input_features is not None else self.feature_names_in_
+		return np.asarray(names, dtype=object)

@@ -166,7 +166,7 @@ function App() {
   }
 
   const current = pages.find((item) => item.id === page) ?? pages[0];
-  const shellPageClass = page === "dataset" ? "app-shell-dataset" : page === "eda" ? "app-shell-eda" : "";
+  const shellPageClass = page === "dataset" ? "app-shell-dataset" : page === "eda" ? "app-shell-eda" : page === "preprocessing" ? "app-shell-preprocessing" : "";
   return (
     <div className={`app-shell ${shellPageClass} ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
       {menuOpen && <button className="sidebar-backdrop" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}

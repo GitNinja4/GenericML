@@ -29,11 +29,12 @@ class PreprocessingRequest(BaseModel):
 	lower_multiplier: float = Field(default=1.5, ge=0)
 	upper_multiplier: float = Field(default=1.5, ge=0)
 	encoding_strategy: Literal["None", "One-Hot Encoding", "Ordinal Encoding"] = "One-Hot Encoding"
-	scaling_strategy: Literal["None", "StandardScaler", "MinMaxScaler", "RobustScaler"] = "None"
+	scaling_strategy: Literal["None", "StandardScaler", "MinMaxScaler", "RobustScaler", "MaxAbsScaler"] = "None"
 	feature_selection_enabled: bool = False
 	feature_selection_method: Literal["SelectKBest"] = "SelectKBest"
 	feature_selection_k: int = Field(default=10, ge=1)
 	selected_features: list[str] = Field(default_factory=list)
+	feature_configs: dict[str, dict[str, Any]] = Field(default_factory=dict)
 
 
 class ModelSelection(BaseModel):

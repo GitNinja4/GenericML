@@ -90,6 +90,28 @@ export interface PreprocessingConfig {
   feature_selection_method: string;
   feature_selection_k: number;
   selected_features: string[];
+  feature_configs?: Record<string, FeaturePreprocessingConfig>;
+}
+
+export interface FeaturePreprocessingConfig {
+  missing_strategy: string;
+  constant_value: number | string;
+  outlier_method: "None" | "IQR" | "Z-score";
+  scaling_strategy: string;
+  encoding_strategy: string;
+  handle_unknown_categories: boolean;
+}
+
+export interface PreprocessingPreview {
+  input_feature_names: string[];
+  output_feature_names: string[];
+  input_feature_count: number;
+  output_feature_count: number;
+  input_preview: Row[];
+  transformed_preview: Row[];
+  fit_rows: number;
+  preview_rows: number;
+  fit_scope: string;
 }
 
 export interface ModelParameter {
